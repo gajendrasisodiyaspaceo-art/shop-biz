@@ -38,3 +38,27 @@ export const getInventoryApi = (params) => api.get('/vendor/inventory', { params
 
 // Categories
 export const getVendorCategoriesApi = () => api.get('/vendor/categories');
+
+// Orders
+export const getVendorOrdersApi = (params) => api.get('/vendor/orders', { params });
+export const getVendorOrderApi = (id) => api.get(`/vendor/orders/${id}`);
+export const updateOrderStatusApi = (id, data) => api.put(`/vendor/orders/${id}/status`, data);
+
+// Invoices
+export const createInvoiceApi = (orderId, data) => api.post(`/vendor/orders/${orderId}/invoice`, data);
+export const getVendorInvoicesApi = (params) => api.get('/vendor/invoices', { params });
+
+// Sales Analytics
+export const getVendorSalesAnalyticsApi = () => api.get('/vendor/analytics/sales');
+export const updateInvoiceStatusApi = (id, data) => api.put(`/vendor/invoices/${id}/status`, data);
+
+// Commissions
+export const getVendorCommissionsApi = (params) => api.get('/vendor/commissions', { params });
+
+// Quotes
+export const getVendorQuotesApi = (params) => api.get('/vendor/quotes', { params });
+export const respondToQuoteApi = (id, data) => api.put(`/vendor/quotes/${id}`, data);
+
+// Business Terms
+export const getVendorTermsApi = () => api.get('/vendor/terms');
+export const updateVendorTermsApi = (data) => api.put('/vendor/terms', data);

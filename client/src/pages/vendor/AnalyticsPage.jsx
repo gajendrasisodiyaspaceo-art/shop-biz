@@ -43,6 +43,18 @@ export default function AnalyticsPage() {
     products: parseInt(m.count),
   }));
 
+  const salesRevenue = (analytics?.salesRevenue || []).map(m => ({
+    month: new Date(m.month).toLocaleDateString('en', { month: 'short', year: '2-digit' }),
+    revenue: parseFloat(m.revenue || 0),
+  }));
+
+  const topProducts = (analytics?.topProducts || []).map(p => ({
+    name: p.product?.name || 'Unknown',
+    quantity: parseInt(p.totalQty || 0),
+    revenue: parseFloat(p.totalRevenue || 0),
+  }));
+  const quoteConversionRate = analytics?.quoteConversionRate ? parseFloat(analytics.quoteConversionRate).toFixed(1) : '0.0';
+
   return (
     <div className="space-y-6">
       {/* Title */}
@@ -115,6 +127,47 @@ export default function AnalyticsPage() {
         ) : (
           <p className="text-sm text-gray-400 text-center py-10">{t('common.noData')}</p>
         )}
+      </div>
+
+      {/* Sales Revenue Chart */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white rounded-[20px] p-6">
+          <h3 className="font-heading font-bold text-sm mb-4">{t('analytics.salesRevenue')}</h3>
+          {salesRevenue.length > 0 ? (
+            <ResponsiveContainer width="100%" height={280}>
+              <BarChart data={salesRevenue}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                <YAxis tick={{ fontSize: 12 }} />
+                <Tooltip formatter={(value) => [`$${value.toLocaleString()}`, t('analytics.revenue')]} />
+                <Bar dataKey="revenue" fill={COLORS[1]} radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <p className="text-sm text-gray-400 text-center py-10">{t('common.noData')}</p>
+          )}
+        </div>
+
+        {/* Quote Conversion & Top Products */}
+        <div className="bg-white rounded-[20px] p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="font-heading font-bold text-sm">{t('analytics.quoteConversion')}</h3>
+            <span className="text-2xl font-bold text-primary-600">{quoteConversionRate}%</span>
+          </div>
+          <h4 className="font-heading font-bold text-sm mb-3 mt-6">{t('analytics.topProducts')}</h4>
+          {topProducts.length > 0 ? (
+            <div className="space-y-2">
+              {topProducts.map((p, i) => (
+                <div key={i} className="flex items-center justify-between py-2 text-sm">
+                  <span className="truncate flex-1">{p.name}</span>
+                  <span className="text-gray-500 ms-4">{p.quantity} {t('analytics.orders')}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-gray-400 text-center py-4">{t('common.noData')}</p>
+          )}
+        </div>
       </div>
     </div>
   );

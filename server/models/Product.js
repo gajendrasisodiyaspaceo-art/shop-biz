@@ -53,6 +53,10 @@ module.exports = (sequelize) => {
       type: DataTypes.JSON,
       defaultValue: [],
     },
+    documents: {
+      type: DataTypes.JSON,
+      defaultValue: [],
+    },
   }, {
     tableName: 'products',
     underscored: true,

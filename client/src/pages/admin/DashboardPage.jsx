@@ -2,38 +2,56 @@ import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LayoutGrid, Plus, SlidersHorizontal, Sparkles, ArrowRight } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
-import { getDashboardApi } from '../../services/adminService';
+import { getDashboardApi, getVerificationsApi, getTransactionsApi, getAdvancedAnalyticsApi } from '../../services/adminService';
 import StatCard from '../../components/ui/StatCard';
 import StatusBadge from '../../components/ui/StatusBadge';
 import RoleBadge from '../../components/ui/RoleBadge';
 
-const growthData = [
-  { name: 'Growth', value: 75.1 },
-  { name: 'Remaining', value: 24.9 },
-];
 const COLORS = ['#4F46E5', '#E5E7EB'];
-
-const recentVerifications = [
-  { company: 'Al Futtaim Industries', role: 'vendor', status: 'pending' },
-  { company: 'Dubai Steel Corp.', role: 'buyer', status: 'approved' },
-  { company: 'Riyadh Textiles LLC', role: 'vendor', status: 'rejected' },
-];
-
-const topVendors = [
-  { name: 'Gulf Steel Industries', revenue: 120000, pct: 100 },
-  { name: 'Emirates Aluminum Co.', revenue: 98000, pct: 82 },
-  { name: 'Saudi Copper Works', revenue: 74000, pct: 62 },
-  { name: 'Riyadh Textiles', revenue: 55000, pct: 46 },
-];
 
 export default function DashboardPage() {
   const { t } = useTranslation();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [recentVerifications, setRecentVerifications] = useState([]);
+  const [revenue, setRevenue] = useState(0);
+  const [activeOrders, setActiveOrders] = useState(0);
+  const [topVendors, setTopVendors] = useState([]);
 
   useEffect(() => {
-    getDashboardApi()
-      .then(({ data }) => setStats(data.data))
+    Promise.all([
+      getDashboardApi(),
+      getVerificationsApi({ limit: 3 }),
+      getTransactionsApi(),
+      getAdvancedAnalyticsApi().catch(() => ({ data: { data: {} } })),
+    ])
+      .then(([dashRes, verRes, transRes, analyticsRes]) => {
+        const dashData = dashRes.data.data;
+        setStats(dashData);
+
+        // Recent verifications
+        const verifications = verRes.data.data || [];
+        setRecentVerifications(
+          verifications.map((v) => ({
+            company: v.businessProfile?.companyName || v.email,
+            role: v.role,
+            status: v.businessProfile?.verificationStatus || 'pending',
+          }))
+        );
+
+        // Transactions data for revenue & orders
+        const transData = transRes.data.data || {};
+        setRevenue(parseFloat(transData.totalRevenue) || 0);
+        setActiveOrders(transData.totalOrders || 0);
+
+        // Top vendors from analytics
+        const rawVendors = (analyticsRes.data.data?.topVendors || []).map((v) => ({
+          name: v.vendor?.businessProfile?.companyName || 'Unknown',
+          revenue: parseFloat(v.dataValues?.totalRevenue || v.totalRevenue || 0),
+        }));
+        const maxRev = rawVendors.length > 0 ? Math.max(...rawVendors.map((v) => v.revenue)) : 1;
+        setTopVendors(rawVendors.slice(0, 4).map((v) => ({ ...v, pct: (v.revenue / maxRev) * 100 })));
+      })
       .catch(console.error)
       .finally(() => setLoading(false));
   }, []);
@@ -41,6 +59,12 @@ export default function DashboardPage() {
   if (loading) return <div className="text-center py-10">{t('common.loading')}</div>;
 
   const totalBusinesses = (stats?.totalBuyers || 0) + (stats?.totalVendors || 0);
+  const growthPct = totalBusinesses > 0 ? Math.round((stats?.totalVendors / totalBusinesses) * 100) : 0;
+
+  const growthData = [
+    { name: 'Vendors', value: stats?.totalVendors || 0 },
+    { name: 'Buyers', value: stats?.totalBuyers || 0 },
+  ];
 
   return (
     <div className="space-y-6">
@@ -81,11 +105,13 @@ export default function DashboardPage() {
         </div>
 
         {/* Stat Cards */}
-        <div className="flex-1 grid grid-cols-2 gap-4">
-          <StatCard label={t('admin.totalBusinesses')} value={totalBusinesses.toLocaleString()} trend={12.4} />
-          <StatCard label={t('admin.monthlyRevenue')} value={`$${(284500).toLocaleString()}`} trend={4.9} />
+        <div className="flex-1 grid grid-cols-3 gap-4">
+          <StatCard label={t('admin.totalBuyers') || 'Total Buyers'} value={stats?.totalBuyers || 0} trend={8.2} />
+          <StatCard label={t('admin.totalVendors') || 'Total Vendors'} value={stats?.totalVendors || 0} trend={5.1} />
+          <StatCard label={t('admin.monthlyRevenue')} value={`SAR ${revenue > 0 ? revenue.toLocaleString() : '0'}`} trend={4.9} />
           <StatCard label={t('admin.pendingVerifications')} value={stats?.pendingVerifications || 0} trend={-8.2} trendLabel="urgent" />
-          <StatCard label={t('admin.activeOrders')} value={(1205).toLocaleString()} trend={6.1} />
+          <StatCard label={t('admin.totalCategories') || 'Total Categories'} value={stats?.totalCategories || 0} />
+          <StatCard label={t('admin.activeOrders')} value={activeOrders.toLocaleString()} trend={6.1} />
         </div>
       </div>
 
@@ -100,17 +126,21 @@ export default function DashboardPage() {
             </button>
           </div>
           <div className="space-y-3">
-            {recentVerifications.map((v, i) => (
-              <div key={i} className="flex items-center justify-between py-2">
-                <div>
-                  <p className="text-sm font-medium">{v.company}</p>
+            {recentVerifications.length > 0 ? (
+              recentVerifications.map((v, i) => (
+                <div key={i} className="flex items-center justify-between py-2">
+                  <div>
+                    <p className="text-sm font-medium">{v.company}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <RoleBadge role={v.role} />
+                    <StatusBadge status={v.status} />
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <RoleBadge role={v.role} />
-                  <StatusBadge status={v.status} />
-                </div>
-              </div>
-            ))}
+              ))
+            ) : (
+              <p className="text-sm text-gray-400 text-center py-4">{t('common.noData')}</p>
+            )}
           </div>
         </div>
 
@@ -138,10 +168,10 @@ export default function DashboardPage() {
               </PieChart>
             </ResponsiveContainer>
             <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-lg font-bold text-green-600">+75.1%</span>
+              <span className="text-lg font-bold text-primary-600">{totalBusinesses}</span>
             </div>
           </div>
-          <p className="text-xs text-gray-400 mt-2">Business growth</p>
+          <p className="text-xs text-gray-400 mt-2">{stats?.totalVendors} Vendors / {stats?.totalBuyers} Buyers</p>
         </div>
 
         {/* Top Vendors */}
@@ -151,7 +181,7 @@ export default function DashboardPage() {
             <button className="text-xs text-primary-600 font-medium hover:underline">{t('admin.viewAll')}</button>
           </div>
           <div className="space-y-3">
-            {topVendors.map((v, i) => (
+            {topVendors.length > 0 ? topVendors.map((v, i) => (
               <div key={i}>
                 <div className="flex items-center justify-between mb-1">
                   <p className="text-xs text-gray-700 truncate">{v.name}</p>
@@ -164,7 +194,9 @@ export default function DashboardPage() {
                   />
                 </div>
               </div>
-            ))}
+            )) : (
+              <p className="text-sm text-gray-400 text-center py-4">{t('common.noData')}</p>
+            )}
           </div>
         </div>
       </div>

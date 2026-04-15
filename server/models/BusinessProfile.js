@@ -53,6 +53,10 @@ module.exports = (sequelize) => {
       type: DataTypes.TEXT,
       field: 'rejection_reason',
     },
+    preferredPaymentTerms: {
+      type: DataTypes.STRING,
+      field: 'preferred_payment_terms',
+    },
   }, {
     tableName: 'business_profiles',
     underscored: true,

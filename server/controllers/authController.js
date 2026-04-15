@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const db = require('../models');
+
 const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require('../utils/jwt');
 const { sendVerificationPendingEmail } = require('../utils/email');
 
@@ -89,6 +90,16 @@ const login = async (req, res, next) => {
     const refreshToken = generateRefreshToken(user);
 
     await user.update({ refreshToken });
+
+    // Audit log - fire and forget
+    db.AuditLog.create({
+      userId: user.id,
+      action: 'login',
+      entity: 'user',
+      entityId: user.id,
+      details: { email: user.email, role: user.role },
+      ipAddress: req.ip || req.connection.remoteAddress,
+    }).catch(() => {});
 
     res.json({
       success: true,
